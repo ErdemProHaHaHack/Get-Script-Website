@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Get FPS Hub Script</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+    <style>
+        * { margin:0; padding:0; box-sizing:border-box; }
+
+        body {
+            font-family:'Inter',sans-serif;
+            min-height:100vh;
+            display:flex; align-items:center; justify-content:center;
+            background:#030305;
+            padding:20px;
+            overflow:hidden;
+            position:relative;
+        }
+
+        .bg-layers { position:fixed; top:0; left:0; width:100%; height:100%; z-index:0; pointer-events:none; }
+        .hex-grid {
+            position:absolute; top:0; left:0; width:100%; height:100%;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='100' viewBox='0 0 56 100'%3E%3Cpath d='M28 0L56 16.5V49.5L28 66L0 49.5V16.5Z' fill='none' stroke='rgba(139,92,246,0.04)' stroke-width='0.8'/%3E%3Cpath d='M28 34L56 50.5V83.5L28 100L0 83.5V50.5Z' fill='none' stroke='rgba(139,92,246,0.04)' stroke-width='0.8'/%3E%3C/svg%3E");
+            background-size:56px 100px; opacity:0.7; animation:hx 40s linear infinite;
+        }
+        @keyframes hx { 0%{transform:translate(0,0)} 100%{transform:translate(56px,100px)} }
+
+        .orb { position:absolute; border-radius:50%; filter:blur(100px); }
+        .orb-1 { width:600px; height:600px; background:#4c1d95; top:-200px; right:-150px; animation:o1 14s ease-in-out infinite; }
+        .orb-2 { width:500px; height:500px; background:#7e22ce; bottom:-150px; left:-150px; animation:o2 12s ease-in-out infinite; }
+        .orb-3 { width:400px; height:400px; background:#a21caf; top:40%; left:60%; animation:o3 16s ease-in-out infinite; }
+        @keyframes o1 { 0%,100%{transform:translate(0,0) scale(1)} 50%{transform:translate(40px,-60px) scale(1.1)} }
+        @keyframes o2 { 0%,100%{transform:translate(0,0) scale(1)} 50%{transform:translate(-50px,40px) scale(1.15)} }
+        @keyframes o3 { 0%,100%{transform:translate(0,0) scale(1)} 50%{transform:translate(60px,30px) scale(1.2)} }
+
+        .scanlines { position:fixed; top:0; left:0; width:100%; height:100%; z-index:1; pointer-events:none; background:repeating-linear-gradient(0deg,transparent 0px,transparent 3px,rgba(255,255,255,0.005) 3px,rgba(255,255,255,0.005) 4px); }
+
+        .corner { position:fixed; width:100px; height:100px; z-index:2; pointer-events:none; }
+        .corner-tl { top:14px; left:14px; border-top:2px solid rgba(139,92,246,0.12); border-left:2px solid rgba(139,92,246,0.12); }
+        .corner-tr { top:14px; right:14px; border-top:2px solid rgba(139,92,246,0.12); border-right:2px solid rgba(139,92,246,0.12); }
+        .corner-bl { bottom:14px; left:14px; border-bottom:2px solid rgba(139,92,246,0.12); border-left:2px solid rgba(139,92,246,0.12); }
+        .corner-br { bottom:14px; right:14px; border-bottom:2px solid rgba(139,92,246,0.12); border-right:2px solid rgba(139,92,246,0.12); }
+        .cd { position:fixed; width:5px; height:5px; background:rgba(139,92,246,0.15); border-radius:50%; z-index:2; pointer-events:none; }
+        .cd:nth-child(5) { top:11px; left:11px; }
+        .cd:nth-child(6) { top:11px; right:11px; }
+        .cd:nth-child(7) { bottom:11px; left:11px; }
+        .cd:nth-child(8) { bottom:11px; right:11px; }
+
+        .card-wrapper { position:relative; z-index:5; perspective:1400px; width:100%; max-width:580px; }
+
+        .card {
+            background:rgba(255,255,255,0.02);
+            backdrop-filter:blur(48px);
+            border-radius:36px;
+            padding:48px 44px 38px;
+            width:100%;
+            border:1px solid rgba(255,255,255,0.04);
+            box-shadow:0 40px 120px rgba(0,0,0,0.7), inset 0 1px 0 rgba(255,255,255,0.04);
+            text-align:center;
+            position:relative;
+            transition:transform 0.08s ease-out;
+            transform-style:preserve-3d;
+            animation:cIn 1.2s cubic-bezier(0.16,1,0.3,1) forwards;
+            opacity:0;
+            overflow:visible;
+        }
+
+        .card::before {
+            content:''; position:absolute; top:-1px; left:-1px; right:-1px; bottom:-1px;
+            border-radius:36px;
+            background:linear-gradient(135deg, rgba(139,92,246,0.12) 0%, transparent 30%, transparent 70%, rgba(236,72,153,0.06) 100%);
+            z-index:-1;
+            mask:linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+            mask-composite:exclude; -webkit-mask-composite:xor; padding:1px;
+        }
+
+        .card-glow { position:absolute; top:50%; left:50%; width:90%; height:90%; background:radial-gradient(ellipse at 40% 30%, rgba(139,92,246,0.03), transparent 70%); transform:translate(-50%,-50%); pointer-events:none; }
+
+        @keyframes cIn { 0%{opacity:0;transform:translateY(50px) scale(0.92)} 100%{opacity:1;transform:translateY(0) scale(1)} }
+        @keyframes fU { 0%{opacity:0;transform:translateY(16px)} 100%{opacity:1;transform:translateY(0)} }
+
+        .top-bar { display:flex; align-items:center; justify-content:space-between; margin-bottom:16px; animation:fU 0.7s 0.15s both; position:relative; z-index:2; }
+        .badge { display:inline-flex; align-items:center; gap:8px; background:rgba(139,92,246,0.06); border:1px solid rgba(139,92,246,0.1); padding:5px 16px; border-radius:60px; font-size:10px; font-weight:700; color:#a78bfa; letter-spacing:1.5px; text-transform:uppercase; }
+        .badge .bdot { width:5px; height:5px; border-radius:50%; background:#a78bfa; box-shadow:0 0 14px rgba(139,92,246,0.6); animation:bp 1.5s infinite; display:inline-block; }
+        @keyframes bp { 0%,100%{opacity:1} 50%{opacity:0.2} }
+        .ver { font-size:11px; color:rgba(255,255,255,0.1); font-weight:600; font-family:'JetBrains Mono',monospace; }
+
+        .title-section { margin-bottom:20px; position:relative; z-index:2; }
+        .title-section h1 { font-size:40px; font-weight:900; color:#fff; letter-spacing:-1.5px; line-height:1.1; animation:fU 0.7s 0.25s both; }
+        .title-section h1 .grad { background:linear-gradient(135deg, #c084fc, #e879f9, #f472b6); -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-size:200% 200%; animation:gs 3s ease-in-out infinite; }
+        @keyframes gs { 0%,100%{background-position:0% 50%} 50%{background-position:100% 50%} }
+        .title-section .sub { font-size:13px; color:rgba(255,255,255,0.3); margin-top:8px; animation:fU 0.7s 0.3s both; position:relative; z-index:2; }
+
+        /* ── METHOD SELECT ── */
+        .method-grid {
+            display:grid;
+            grid-template-columns:1fr;
+            gap:12px;
+            margin-bottom:20px;
+            animation:fU 0.7s 0.35s both;
+            position:relative; z-index:2;
+        }
+
+        .method-card {
+            display:flex;
+            align-items:center;
+            gap:14px;
+            background:rgba(0,0,0,0.4);
+            border:1px solid rgba(255,255,255,0.04);
+            border-radius:18px;
+            padding:18px 20px;
+            cursor:pointer;
+            transition:all 0.3s;
+            position:relative;
+            overflow:hidden;
+            text-align:left;
+        }
+        .method-card:hover {
+            border-color:rgba(139,92,246,0.2);
+            background:rgba(139,92,246,0.04);
+            transform:translateY(-2px);
+        }
+        .method-card.active {
+            border-color:rgba(139,92,246,0.3);
+            background:rgba(139,92,246,0.06);
+        }
+        .method-card .m-icon { font-size:32px; flex-shrink:0; }
+        .method-card .m-info { flex:1; }
+        .method-card .m-title { font-size:15px; font-weight:700; color:#fff; }
+        .method-card .m-desc { font-size:12px; color:rgba(255,255,255,0.3); margin-top:3px; font-weight:400; }
+        .method-card .m-arrow { color:rgba(255,255,255,0.1); font-size:18px; font-weight:700; transition:all 0.3s; }
+        .method-card:hover .m-arrow { color:rgba(139,92,246,0.5); transform:translateX(3px); }
+        .method-card .m-tag { position:absolute; top:10px; right:12px; font-size:9px; font-weight:700; letter-spacing:1px; text-transform:uppercase; padding:3px 8px; border-radius:6px; }
+        .method-card .m-tag.popular { background:rgba(251,191,36,0.12); color:#fbbf24; }
+        .method-card .m-tag.fast { background:rgba(16,185,129,0.1); color:#34d399; }
+        .method-card .m-tag.link { background:rgba(96,165,250,0.1); color:#60a5fa; }
+
+        /* ── SUB VIEWS ── */
+        .sub-view { display:none; animation:fU 0.5s both; }
+        .sub-view.active { display:block; }
+
+        .back-btn {
+            display:inline-flex; align-items:center; gap:6px;
+            font-size:12px; color:rgba(255,255,255,0.2); font-weight:500;
+            cursor:pointer; transition:all 0.2s;
+            margin-bottom:16px;
+            background:none; border:none;
+            animation:fU 0.3s both;
+        }
+        .back-btn:hover { color:rgba(255,255,255,0.5); gap:10px; }
+
+        /* ── GOLD METHOD ── */
+        .gold-wrap { display:flex; align-items:center; justify-content:center; margin-bottom:16px; }
+        .gold-box {
+            display:flex; align-items:center; gap:14px;
+            background:linear-gradient(135deg, rgba(251,191,36,0.06), rgba(217,119,6,0.02));
+            border:1px solid rgba(251,191,36,0.08);
+            padding:12px 32px; border-radius:60px;
+            position:relative; overflow:hidden;
+        }
+        .gold-box::before {
+            content:''; position:absolute; top:0; left:-100%; width:300%; height:100%;
+            background:linear-gradient(90deg, transparent, rgba(251,191,36,0.03), transparent);
+            animation:gShine 4s ease-in-out infinite;
+        }
+        @keyframes gShine { 0%,100%{transform:translateX(0)} 50%{transform:translateX(40%)} }
+        .gold-box .coin { font-size:30px; line-height:1; animation:cBounce 1.8s ease-in-out infinite; position:relative; z-index:1; }
+        @keyframes cBounce { 0%,100%{transform:translateY(0) scale(1)} 25%{transform:translateY(-3px) scale(1.05)} 75%{transform:translateY(3px) scale(0.95)} }
+        .gold-box .amount { font-family:'JetBrains Mono',monospace; font-size:30px; font-weight:700; color:#fbbf24; text-shadow:0 0 20px rgba(251,191,36,0.2); min-width:70px; text-align:center; position:relative; z-index:1; transition:transform 0.15s ease; }
+        .gold-box .glabel { font-size:10px; color:rgba(251,191,36,0.3); font-weight:600; letter-spacing:1.5px; text-transform:uppercase; position:relative; z-index:1; }
+        .gold-sparkle { position:absolute; width:4px; height:4px; background:#fbbf24; border-radius:50%; pointer-events:none; box-shadow:0 0 6px #fbbf24; z-index:0; animation:sparkle 1s ease-out forwards; }
+        @keyframes sparkle { 0%{opacity:1;transform:translate(0,0) scale(1)} 100%{opacity:0;transform:translate(var(--sx),var(--sy)) scale(0)} }
+
+        .req-box {
+            background:rgba(0,0,0,0.5);
+            border:1px solid rgba(139,92,246,0.08);
+            border-radius:16px;
+            padding:22px 20px;
+            margin-bottom:18px;
+            position:relative; overflow:hidden;
+            transition:border-color 0.4s, box-shadow 0.4s;
+        }
+        .req-box.unlocked { border-color:rgba(16,185,129,0.2); box-shadow:0 0 40px rgba(16,185,129,0.04); }
+        .req-box::before { content:''; position:absolute; top:0; left:0; width:3px; height:100%; background:linear-gradient(180deg, #7c3aed, #a855f7, #d946ef); border-radius:3px 0 0 3px; transition:background 0.5s; }
+        .req-box.unlocked::before { background:linear-gradient(180deg, #059669, #10b981, #34d399); }
+        .req-box .req-title { font-size:15px; font-weight:700; color:rgba(255,255,255,0.5); }
+        .req-box.unlocked .req-title { color:#34d399; }
+        .req-box .req-sub { font-size:12px; color:rgba(255,255,255,0.2); margin-top:4px; }
+        .req-progress { margin-top:14px; width:100%; height:4px; background:rgba(255,255,255,0.05); border-radius:4px; overflow:hidden; }
+        .req-progress .bar { height:100%; width:0%; background:linear-gradient(90deg, #7c3aed, #a855f7, #d946ef); border-radius:4px; transition:width 0.5s ease; }
+        .req-box.unlocked .req-progress .bar { background:linear-gradient(90deg, #059669, #10b981, #34d399); }
+
+        /* ── MINI GAME ── */
+        .game-area {
+            background:rgba(0,0,0,0.4);
+            border:1px solid rgba(139,92,246,0.08);
+            border-radius:20px;
+            padding:30px 20px;
+            min-height:160px;
+            display:flex;
+            flex-direction:column;
+            align-items:center;
+            justify-content:center;
+            margin-bottom:18px;
+            position:relative;
+            overflow:hidden;
+            user-select:none;
+            -webkit-user-select:none;
+        }
+        .game-area.waiting { cursor:pointer; }
+        .game-area.ready { cursor:pointer; }
+        .game-area.too-early { cursor:default; }
+
+        .game-state { font-size:14px; color:rgba(255,255,255,0.4); font-weight:500; }
+        .game-state big { font-size:28px; color:#fff; font-weight:800; display:block; margin-bottom:6px; }
+        .game-state.big-text { font-size:20px; color:#34d399; font-weight:800; }
+        .game-state.fail { color:#ef4444; }
+
+        .game-scores {
+            display:flex; gap:12px; margin-bottom:14px;
+        }
+        .game-scores .sc {
+            font-size:11px; color:rgba(255,255,255,0.2); font-weight:600;
+        }
+        .game-scores .sc span { color:rgba(255,255,255,0.5); font-family:'JetBrains Mono',monospace; }
+
+        .game-timer {
+            position:absolute; bottom:10px; left:50%;
+            transform:translateX(-50%);
+            font-size:11px; color:rgba(255,255,255,0.1);
+            font-weight:600;
+        }
+
+        /* ── WORK.INK ── */
+        .worklink-box {
+            background:rgba(0,0,0,0.4);
+            border:1px solid rgba(96,165,250,0.08);
+            border-radius:20px;
+            padding:32px 24px;
+            margin-bottom:18px;
+            text-align:center;
+        }
+        .worklink-box .wl-icon { font-size:48px; margin-bottom:12px; }
+        .worklink-box .wl-title { font-size:16px; font-weight:700; color:#fff; margin-bottom:4px; }
+        .worklink-box .wl-sub { font-size:12px; color:rgba(255,255,255,0.3); }
+
+        .worklink-btn {
+            display:inline-flex; align-items:center; justify-content:center;
+            gap:10px; width:100%;
+            background:linear-gradient(135deg, #2563eb, #3b82f6, #60a5fa);
+            background-size:200% 200%;
+            color:#fff; font-size:15px; font-weight:700;
+            padding:16px 42px; border:none; border-radius:14px;
+            cursor:pointer;
+            transition:all 0.4s cubic-bezier(0.16,1,0.3,1);
+            box-shadow:0 8px 40px rgba(37,99,235,0.2), inset 0 1px 0 rgba(255,255,255,0.1);
+            text-decoration:none;
+        }
+        .worklink-btn:hover {
+            transform:translateY(-3px) scale(1.01);
+            box-shadow:0 14px 50px rgba(37,99,235,0.35);
+        }
+
+        .wl-status {
+            display:flex; align-items:center; gap:8px;
+            font-size:12px; color:rgba(255,255,255,0.2);
+            margin-top:14px; justify-content:center;
+        }
+        .wl-status::before { content:''; width:6px; height:6px; border-radius:50%; background:rgba(255,255,255,0.15); }
+        .wl-status.done::before { background:#10b981; box-shadow:0 0 12px rgba(16,185,129,0.4); animation:bp 2s infinite; }
+
+        /* ── BUTTONS ── */
+        .btn-copy {
+            display:inline-flex; align-items:center; justify-content:center;
+            gap:12px; width:100%;
+            background:linear-gradient(135deg, #6d28d9, #9333ea, #c026d3);
+            background-size:200% 200%;
+            color:#fff; font-size:16px; font-weight:700;
+            padding:18px 42px; border:none; border-radius:16px;
+            cursor:pointer;
+            transition:all 0.4s cubic-bezier(0.16,1,0.3,1);
+            box-shadow:0 8px 40px rgba(124,58,237,0.2), inset 0 1px 0 rgba(255,255,255,0.1);
+            position:relative; overflow:hidden;
+            z-index:2; letter-spacing:0.3px;
+        }
+        .btn-copy::before { content:''; position:absolute; top:0; left:-100%; width:200%; height:100%; background:linear-gradient(90deg, transparent, rgba(255,255,255,0.05), transparent); transform:skewX(-20deg); transition:left 0.7s; }
+        .btn-copy:hover::before { left:100%; }
+        .btn-copy:hover { transform:translateY(-3px) scale(1.01); box-shadow:0 14px 50px rgba(124,58,237,0.35); background-position:100% 100%; }
+        .btn-copy:active { transform:translateY(0) scale(0.97); }
+        .btn-copy:disabled { opacity:0.4; cursor:not-allowed; transform:none !important; }
+        .btn-copy.copied { background:linear-gradient(135deg, #059669, #10b981); box-shadow:0 8px 40px rgba(16,185,129,0.25); }
+        .btn-copy svg { width:20px; height:20px; fill:currentColor; flex-shrink:0; }
+
+        /* ── BOTTOM ── */
+        .bottom-row { display:flex; align-items:center; justify-content:center; margin-top:18px; position:relative; z-index:2; }
+        .status { display:inline-flex; align-items:center; gap:8px; color:rgba(255,255,255,0.12); font-size:12px; font-weight:500; }
+        .status::before { content:''; width:6px; height:6px; border-radius:50%; background:#10b981; box-shadow:0 0 16px rgba(16,185,129,0.4); animation:bp 2s infinite; }
+
+        /* ── BURST ── */
+        .burst-box { position:fixed; top:0; left:0; width:100%; height:100%; pointer-events:none; z-index:100; }
+        .bp2 { position:absolute; width:4px; height:4px; border-radius:50%; pointer-events:none; animation:bf 1s ease-out forwards; }
+        @keyframes bf { 0%{opacity:1;transform:translate(0,0) scale(1)} 100%{opacity:0;transform:translate(var(--tx),var(--ty)) scale(0)} }
+
+        .toast { position:fixed; bottom:30px; left:50%; transform:translateX(-50%) translateY(80px); background:rgba(16,185,129,0.88); backdrop-filter:blur(20px); color:#fff; padding:14px 34px; border-radius:14px; font-weight:600; font-size:14px; opacity:0; transition:all 0.5s cubic-bezier(0.16,1,0.3,1); pointer-events:none; z-index:50; border:1px solid rgba(255,255,255,0.06); box-shadow:0 16px 48px rgba(0,0,0,0.5); }
+        .toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
+
+        @media (max-width:540px) {
+            .card { padding:32px 18px 26px; }
+            .title-section h1 { font-size:28px; }
+            .corner { width:40px; height:40px; }
+            .cd { display:none; }
+        }
+    </style>
+</head>
+<body>
+    <div class="bg-layers">
+        <div class="hex-grid"></div>
+        <div class="orb orb-1"></div><div class="orb orb-2"></div><div class="orb orb-3"></div>
+    </div>
+    <div class="scanlines"></div>
+    <div class="corner corner-tl"></div><div class="corner corner-tr"></div>
+    <div class="corner corner-bl"></div><div class="corner corner-br"></div>
+    <div class="cd"></div><div class="cd"></div><div class="cd"></div><div class="cd"></div>
+
+    <div class="card-wrapper" id="wrapper">
+        <div class="card" id="card">
+            <div class="card-glow"></div>
+
+            <div class="top-bar">
+                <span class="badge"><span class="bdot"></span> Premium Script</span>
+                <span class="ver">v3.0.0</span>
+            </div>
+
+            <div class="title-section">
+                <h1>Get <span class="grad">FPS Hub</span> Script</h1>
+                <p class="sub">Select a method to unlock the script</p>
+            </div>
+
+            <!-- ── METHOD SELECT ── -->
+            <div class="method-grid" id="methodSelect">
+                <div class="method-card" onclick="selectMethod('gold')">
+                    <span class="m-icon">🪙</span>
+                    <div class="m-info">
+                        <div class="m-title">Gold Farm</div>
+                        <div class="m-desc">Collect gold by waiting — easy & passive</div>
+                    </div>
+                    <span class="m-tag popular">POPULAR</span>
+                    <span class="m-arrow">→</span>
+                </div>
+                <div class="method-card" onclick="selectMethod('game')">
+                    <span class="m-icon">⚡</span>
+                    <div class="m-info">
+                        <div class="m-title">Speed Challenge</div>
+                        <div class="m-desc">Tap when ready — fastest reaction wins</div>
+                    </div>
+                    <span class="m-tag fast">FAST</span>
+                    <span class="m-arrow">→</span>
+                </div>
+                <div class="method-card" onclick="selectMethod('worklink')">
+                    <span class="m-icon">🔗</span>
+                    <div class="m-info">
+                        <div class="m-title">Work.ink</div>
+                        <div class="m-desc">Complete a short link — instant unlock</div>
+                    </div>
+                    <span class="m-tag link">LINK</span>
+                    <span class="m-arrow">→</span>
+                </div>
+            </div>
+
+            <!-- ── GOLD METHOD ── -->
+            <div class="sub-view" id="viewGold">
+                <button class="back-btn" onclick="goBack()">← Back to methods</button>
+                <div class="gold-wrap">
+                    <div class="gold-box" id="goldBox">
+                        <span class="coin">🪙</span>
+                        <span class="amount" id="goldAmount">0</span>
+                        <span class="glabel">GOLD</span>
+                    </div>
+                </div>
+                <div class="req-box" id="reqBox">
+                    <div class="req-title" id="reqTitle">Required 100 Golds</div>
+                    <div class="req-sub" id="reqSub">Wait for gold to reach 100</div>
+                    <div class="req-progress"><div class="bar" id="reqBar" style="width:0%"></div></div>
+                </div>
+            </div>
+
+            <!-- ── GAME METHOD ── -->
+            <div class="sub-view" id="viewGame">
+                <button class="back-btn" onclick="goBack()">← Back to methods</button>
+                <div class="game-scores">
+                    <div class="sc">Win required: <span id="gameWins">0</span>/1</div>
+                    <div class="sc">Best: <span id="gameBest">-</span>ms</div>
+                </div>
+                <div class="game-area" id="gameArea" onclick="gameTap()">
+                    <div class="game-state" id="gameState">
+                        <big>⚡</big>
+                        Tap — react in ≤300ms!
+                    </div>
+                </div>
+            </div>
+
+            <!-- ── WORK.INK METHOD ── -->
+            <div class="sub-view" id="viewWorklink">
+                <button class="back-btn" onclick="goBack()">← Back to methods</button>
+                <div class="worklink-box">
+                    <div class="wl-icon">🔗</div>
+                    <div class="wl-title">Complete Work.ink Link</div>
+                    <div class="wl-sub">Open link, complete the task — you'll be redirected back to unlock</div>
+                </div>
+                <a class="worklink-btn" href="https://work.ink/24ai/489c64f9-9586-4a57-a265-a3861d773e55?ref=getfps&redirect=https%3A%2F%2Fget-fps-script.netlify.app" target="_blank">
+                    🔓 Open Work.ink Link
+                </a>
+                <div class="wl-status" id="wlStatus">Click to open — complete task to unlock</div>
+            </div>
+
+            <!-- ── UNLOCK BUTTON (shared) ── -->
+            <div style="margin-top:14px; animation:fU 0.7s 0.5s both; position:relative; z-index:2;" id="copySection" class="sub-view">
+                <button class="btn-copy" id="copyBtn" disabled>
+                    <svg viewBox="0 0 24 24"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg>
+                    🔒 Script Locked
+                </button>
+            </div>
+
+            <div class="bottom-row">
+                <span class="status">Online</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="toast" id="toast">✓ Script copied!</div>
+    <div class="burst-box" id="burstBox"></div>
+
+    <script>
+        // ── 3D TILT ──
+        const card = document.getElementById('card');
+        const wrapper = document.getElementById('wrapper');
+        wrapper.addEventListener('mousemove', e => {
+            const r = wrapper.getBoundingClientRect();
+            const x = e.clientX - r.left, y = e.clientY - r.top;
+            card.style.transform = `rotateX(${((y - r.height/2) / (r.height/2)) * -5}deg) rotateY(${((x - r.width/2) / (r.width/2)) * 5}deg)`;
+        });
+        wrapper.addEventListener('mouseleave', () => { card.style.transform = ''; });
+        if (window.DeviceOrientationEvent) {
+            window.addEventListener('deviceorientation', e => {
+                const b = e.beta || 0, g = e.gamma || 0;
+                card.style.transform = `rotateX(${Math.min(Math.max(b/12,-5),5)}deg) rotateY(${Math.min(Math.max(g/12,-5),5)}deg)`;
+            }, { passive: true });
+        }
+
+        // ── SCRIPT PROTECTION ──
+        // Script is encoded — not visible via view source
+        var _0x1a=[];_0x1a[0]="bG9hZHN0cmluZyhnYW1lOkh0dHBHZXQoImh0dHBzOi8vcGFzdGVmeS5hcHAvY3g5VHJmQXMvcmF3IikpKCk=";
+        function _getScript(){
+            var _s='';var _d=_0x1a[0];var _b=atob(_d);return _b;
+        }
+
+        // ── PERSISTENCE ──
+        function save(key, val) { try { localStorage.setItem('fps_' + key, JSON.stringify(val)); } catch(e) {} }
+        function load(key, def) { try { const v = localStorage.getItem('fps_' + key); return v !== null ? JSON.parse(v) : def; } catch(e) { return def; } }
+
+        // ── STATE ──
+        let currentMethod = null;
+        let gold = load('gold', 0);
+        let goldUnlocked = load('goldUnlocked', false);
+        let gameWins = load('gameWins', 0);
+        let gameUnlocked = load('gameUnlocked', false);
+        let workUnlocked = load('workUnlocked', false);
+        let scriptUnlocked = load('scriptUnlocked', false);
+        const toast = document.getElementById('toast');
+        const copyBtn = document.getElementById('copyBtn');
+        const copySection = document.getElementById('copySection');
+
+        // ── METHOD SELECT ──
+        function selectMethod(m) {
+            currentMethod = m;
+            document.getElementById('methodSelect').style.display = 'none';
+            document.getElementById('copySection').classList.add('active');
+
+            if (m === 'gold') {
+                document.getElementById('viewGold').classList.add('active');
+                updateGold();
+                if (goldUnlocked) {
+                    reqBox.classList.add('unlocked');
+                    reqTitle.textContent = '✓ Unlocked!';
+                    reqSub.textContent = 'You can now copy the script';
+                }
+                startGold();
+            } else if (m === 'game') {
+                document.getElementById('viewGame').classList.add('active');
+                gameWinsEl.textContent = gameWins;
+                if (gameBest < Infinity) gameBestEl.textContent = gameBest;
+            } else if (m === 'worklink') {
+                document.getElementById('viewWorklink').classList.add('active');
+                document.getElementById('copySection').classList.remove('active');
+            }
+        }
+
+        function goBack() {
+            currentMethod = null;
+            document.getElementById('viewGold').classList.remove('active');
+            document.getElementById('viewGame').classList.remove('active');
+            document.getElementById('viewWorklink').classList.remove('active');
+            document.getElementById('copySection').classList.remove('active');
+            document.getElementById('methodSelect').style.display = 'grid';
+            if (scriptUnlocked) {
+                unlockScript();
+            } else {
+                copyBtn.disabled = true;
+                copyBtn.innerHTML = `<svg viewBox="0 0 24 24"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg> 🔒 Script Locked`;
+            }
+        }
+
+        // ── GOLD METHOD ──
+        const goldEl = document.getElementById('goldAmount');
+        const goldBox = document.getElementById('goldBox');
+        const reqBox = document.getElementById('reqBox');
+        const reqTitle = document.getElementById('reqTitle');
+        const reqSub = document.getElementById('reqSub');
+        const reqBar = document.getElementById('reqBar');
+        let goldInterval;
+
+        function createSparkle() {
+            if (!currentMethod || currentMethod !== 'gold') return;
+            const rect = goldBox.getBoundingClientRect();
+            const s = document.createElement('div');
+            s.className = 'gold-sparkle';
+            s.style.left = (Math.random() * rect.width) + 'px';
+            s.style.top = (Math.random() * rect.height) + 'px';
+            s.style.setProperty('--sx', (Math.random() - 0.5) * 50 + 'px');
+            s.style.setProperty('--sy', (Math.random() - 0.5) * 50 + 'px');
+            s.style.width = s.style.height = (2 + Math.random() * 3) + 'px';
+            goldBox.appendChild(s);
+            setTimeout(() => s.remove(), 1000);
+        }
+
+        function updateGold() {
+            goldEl.textContent = gold;
+            save('gold', gold);
+            goldEl.style.transform = 'scale(1.15)';
+            setTimeout(() => { goldEl.style.transform = 'scale(1)'; }, 150);
+            reqBar.style.width = Math.min(gold / 100 * 100, 100) + '%';
+
+            if (gold >= 100 && !goldUnlocked) {
+                goldUnlocked = true;
+                save('goldUnlocked', true);
+                reqBox.classList.add('unlocked');
+                reqTitle.textContent = '✓ Unlocked!';
+                reqSub.textContent = 'You can now copy the script';
+                unlockScript();
+            }
+        }
+
+        function startGold() {
+            if (goldInterval) return;
+            goldInterval = setInterval(() => {
+                if (currentMethod === 'gold' && gold < 100) {
+                    gold += 1;
+                    updateGold();
+                    createSparkle();
+                }
+            }, 1200);
+        }
+
+        // ── MINI GAME ──
+        const gameArea = document.getElementById('gameArea');
+        const gameState = document.getElementById('gameState');
+        const gameWinsEl = document.getElementById('gameWins');
+        const gameBestEl = document.getElementById('gameBest');
+        let gamePhase = 'idle'; // idle, waiting, ready, done
+        let gameTimeout, gameStartTime, gameBest = Infinity;
+
+        function gameTap() {
+            if (gamePhase === 'idle' || gamePhase === 'done') {
+                // Start round
+                gamePhase = 'waiting';
+                gameArea.className = 'game-area waiting';
+                const waitTime = 1500 + Math.random() * 3000;
+                gameState.innerHTML = '<big>⏳</big>Wait for green...';
+                gameTimeout = setTimeout(() => {
+                    gamePhase = 'ready';
+                    gameArea.className = 'game-area ready';
+                    gameArea.style.background = 'rgba(16,185,129,0.08)';
+                    gameArea.style.borderColor = 'rgba(16,185,129,0.2)';
+                    gameState.innerHTML = '<big class="game-state big-text">⚡ TAP NOW!</big>';
+                    gameStartTime = Date.now();
+                }, waitTime);
+
+            } else if (gamePhase === 'waiting') {
+                // Too early
+                clearTimeout(gameTimeout);
+                gamePhase = 'done';
+                gameArea.className = 'game-area too-early';
+                gameArea.style.background = 'rgba(0,0,0,0.4)';
+                gameArea.style.borderColor = 'rgba(255,255,255,0.04)';
+                gameState.innerHTML = '<div class="game-state fail"><big>❌</big>Too early! Tap to retry</div>';
+
+            } else if (gamePhase === 'ready') {
+                // Tapped
+                const reaction = Date.now() - gameStartTime;
+                clearTimeout(gameTimeout);
+                gamePhase = 'done';
+                if (reaction < gameBest) { gameBest = reaction; gameBestEl.textContent = gameBest; }
+
+                if (reaction <= 300) {
+                    // Under 100ms — WIN
+                    gameWins++;
+                    save('gameWins', gameWins);
+                    gameWinsEl.textContent = gameWins;
+                    gameArea.style.background = 'rgba(16,185,129,0.06)';
+                    gameArea.style.borderColor = 'rgba(16,185,129,0.15)';
+                    gameState.innerHTML = `<div class="game-state big-text">✅ ${reaction}ms — Too fast! (${gameWins}/1)</div>`;
+                    if (gameWins >= 1) {
+                        gameUnlocked = true;
+                        save('gameUnlocked', true);
+                        unlockScript();
+                    }
+                } else {
+                    // Over 100ms — FAIL
+                    gameArea.style.background = 'rgba(239,68,68,0.06)';
+                    gameArea.style.borderColor = 'rgba(239,68,68,0.15)';
+                    gameState.innerHTML = `<div class="game-state fail"><big>❌ ${reaction}ms</big>Too slow! Need ≤300ms — Tap to retry</div>`;
+                }
+            }
+        }
+
+        // ── WORK.INK METHOD ──
+        const wlStatus = document.getElementById('wlStatus');
+        const wlBtn = document.querySelector('.worklink-btn');
+        function checkWorklink() {
+            if (workUnlocked) return;
+            workUnlocked = true;
+            save('workUnlocked', true);
+            wlStatus.textContent = '✓ Link completed — Script unlocked!';
+            wlStatus.classList.add('done');
+            wlBtn.style.display = 'none';
+            document.getElementById('copySection').classList.add('active');
+            unlockScript();
+        }
+        // Check URL params on load for Work.ink callback
+        (function() {
+            const params = new URLSearchParams(window.location.search);
+            if (params.get('work') === 'done' || params.get('ref') === 'work.ink' || params.get('redirect') !== null) {
+                if (!workUnlocked) {
+                    setTimeout(checkWorklink, 500);
+                }
+            }
+        })();
+
+        // ── UNLOCK SCRIPT ──
+        // scriptUnlocked loaded from localStorage above
+
+        function unlockScript() {
+            if (scriptUnlocked) return;
+            scriptUnlocked = true;
+            save('scriptUnlocked', true);
+            copyBtn.disabled = false;
+            copyBtn.innerHTML = `
+                <svg viewBox="0 0 24 24" style="width:20px;height:20px"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg>
+                Copy Script
+            `;
+        }
+
+        // ── COPY ──
+        function createBurst(x, y) {
+            const c = document.getElementById('burstBox');
+            const colors = ['#c084fc', '#e879f9', '#f472b6', '#a78bfa', '#34d399', '#fbbf24'];
+            for (let i = 0; i < 40; i++) {
+                const p = document.createElement('div');
+                p.className = 'bp2';
+                const a = Math.random() * Math.PI * 2;
+                const d = 80 + Math.random() * 200;
+                p.style.setProperty('--tx', Math.cos(a) * d + 'px');
+                p.style.setProperty('--ty', Math.sin(a) * d + 'px');
+                p.style.left = x + 'px';
+                p.style.top = y + 'px';
+                p.style.background = colors[Math.floor(Math.random() * colors.length)];
+                const s = 2 + Math.random() * 5;
+                p.style.width = s + 'px';
+                p.style.height = p.style.width;
+                p.style.animationDuration = (0.6 + Math.random() * 0.8) + 's';
+                c.appendChild(p);
+                setTimeout(() => p.remove(), 1500);
+            }
+        }
+
+        copyBtn.addEventListener('click', () => {
+            if (!scriptUnlocked) return;
+            const SCRIPT = _getScript();
+            const orig = copyBtn.innerHTML;
+            const rect = copyBtn.getBoundingClientRect();
+            createBurst(rect.left + rect.width / 2, rect.top + rect.height / 2);
+
+            navigator.clipboard.writeText(SCRIPT).then(() => {
+                copyBtn.classList.add('copied');
+                copyBtn.innerHTML = `<svg viewBox="0 0 24 24" style="width:20px;height:20px"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41L9 16.17z"/></svg> Copied!`;
+                toast.classList.add('show');
+                setTimeout(() => { copyBtn.classList.remove('copied'); copyBtn.innerHTML = orig; toast.classList.remove('show'); }, 2200);
+            }).catch(() => {
+                const ta = document.createElement('textarea');
+                ta.value = SCRIPT; document.body.appendChild(ta); ta.select();
+                document.execCommand('copy'); ta.remove();
+                copyBtn.classList.add('copied');
+                copyBtn.innerHTML = `<svg viewBox="0 0 24 24" style="width:20px;height:20px"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41L9 16.17z"/></svg> Copied!`;
+                toast.classList.add('show');
+                setTimeout(() => { copyBtn.classList.remove('copied'); copyBtn.innerHTML = orig; toast.classList.remove('show'); }, 2200);
+            });
+        });
+
+        // ── PROTECT: Block view source shortcuts ──
+        document.addEventListener('keydown', e => {
+            if (e.ctrlKey && e.key === 'u') { e.preventDefault(); return false; }
+            if (e.ctrlKey && e.shiftKey && e.key === 'I') { e.preventDefault(); return false; }
+            if (e.ctrlKey && e.shiftKey && e.key === 'J') { e.preventDefault(); return false; }
+            if (e.ctrlKey && e.key === 's') { e.preventDefault(); return false; }
+        });
+        document.addEventListener('contextmenu', e => e.preventDefault());
+
+        // ── RESTORE STATE ON LOAD ──
+        (function() {
+            if (scriptUnlocked) {
+                unlockScript();
+            }
+            // Check URL params for Work.ink callback first
+            const params = new URLSearchParams(window.location.search);
+            if (params.get('work') === 'done' || params.get('ref') === 'work.ink' || params.get('redirect') !== null) {
+                if (!workUnlocked) {
+                    setTimeout(checkWorklink, 500);
+                }
+            }
+        })();
+
+        // ── PROTECT: Obfuscate console output ──
+        console.log = function() {};
+        console.warn = function() {};
+        console.error = function() {};
+        console.table = function() {};
+    </script>
+</body>
+</html>
